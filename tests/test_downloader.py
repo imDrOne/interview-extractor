@@ -55,7 +55,17 @@ class TestDownloader(unittest.TestCase):
         self.assertIn("--skip-download", joined)
         self.assertIn("--write-subs", joined)
         self.assertIn("--write-auto-subs", joined)
-        self.assertIn("ru-orig,ru", joined)
+        self.assertIn("ru-orig,ru,en-orig,en", joined)
+
+    def test_select_best_srt_respects_priority(self) -> None:
+        from interview_extractor.downloader import _select_best_srt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            (out_dir / "raw_subs.ru.srt").write_text("ru", encoding="utf-8")
+            (out_dir / "raw_subs.en-orig.srt").write_text("en", encoding="utf-8")
+            picked = _select_best_srt(out_dir, "en-orig,ru")
+            self.assertEqual(picked.name, "raw_subs.en-orig.srt")
 
     def test_import_local_creates_meta_and_copies_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

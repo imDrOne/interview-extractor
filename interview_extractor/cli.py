@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from interview_extractor.config import (
+    ALLOWED_OUTPUT_FORMATS,
     DEFAULT_CONFIG_PATH,
     resolve_settings,
     save_config,
@@ -14,7 +15,11 @@ from interview_extractor.config import (
 from interview_extractor.doctor import run_doctor
 from interview_extractor.downloader import download_video, import_local
 from interview_extractor.frames import extract_frames
-from interview_extractor.obsidian import list_existing_questions, render_to_obsidian
+from interview_extractor.renderer import (
+    list_existing_questions,
+    list_existing_topics,
+    render_notes,
+)
 from interview_extractor.schema import validate_analysis
 from interview_extractor.subtitles import (
     chunk_transcript,
@@ -29,6 +34,7 @@ def _cmd_download(args: argparse.Namespace) -> int:
         cli_work_dir=args.work_dir,
         cli_browser=args.cookies_from_browser,
         cli_cookies=args.cookies,
+        cli_sub_langs=args.sub_langs,
     )
     offset = parse_timestamp_value(args.start_from) if args.start_from else None
     meta = download_video(
@@ -37,6 +43,7 @@ def _cmd_download(args: argparse.Namespace) -> int:
         start_offset_sec=offset,
         cookies_from_browser=settings.cookies_from_browser,
         cookies_file=settings.cookies_file,
+        sub_langs=settings.sub_langs,
     )
     print(json.dumps(meta, ensure_ascii=False, indent=2))
     return 0
@@ -109,9 +116,20 @@ def _cmd_prepare_transcript(args: argparse.Namespace) -> int:
 
 
 def _cmd_list_questions(args: argparse.Namespace) -> int:
-    settings = resolve_settings(cli_vault=args.vault)
-    catalog = list_existing_questions(settings.vault)
-    print(json.dumps(catalog, ensure_ascii=False, indent=2))
+    settings = resolve_settings(cli_output_dir=args.output_dir, cli_vault=args.vault)
+    questions = list_existing_questions(settings.output_dir)
+    topics = list_existing_topics(settings.output_dir)
+    if settings.topics:
+        for t in settings.topics:
+            if t not in topics:
+                topics.append(t)
+    payload = {
+        "output_dir": str(settings.output_dir),
+        "output_format": settings.output_format,
+        "topics": topics,
+        "questions": questions,
+    }
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -139,28 +157,35 @@ def _cmd_extract_frames(args: argparse.Namespace) -> int:
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
+    settings = resolve_settings()
     path = Path(args.analysis_json).expanduser()
     data = json.loads(path.read_text(encoding="utf-8"))
-    result = validate_analysis(data)
+    result = validate_analysis(data, preferred_topics=settings.topics)
     output = {"valid": len(result.errors) == 0, "errors": result.errors, "warnings": result.warnings}
     print(json.dumps(output, ensure_ascii=False, indent=2))
     return 0 if output["valid"] else 1
 
 
-def _cmd_render_obsidian(args: argparse.Namespace) -> int:
-    settings = resolve_settings(cli_vault=args.vault)
+def _cmd_render(args: argparse.Namespace, force_format: Optional[str] = None) -> int:
+    fmt_arg = args.output_format or force_format
+    settings = resolve_settings(
+        cli_output_dir=args.output_dir,
+        cli_vault=args.vault,
+        cli_format=fmt_arg,
+    )
     path = Path(args.analysis_json).expanduser()
     data = json.loads(path.read_text(encoding="utf-8"))
-    val = validate_analysis(data)
+    val = validate_analysis(data, preferred_topics=settings.topics)
     if val.errors:
         print(json.dumps({"valid": False, "errors": val.errors}, ensure_ascii=False, indent=2), file=sys.stderr)
         return 1
     frames_root = Path(args.frames_dir).expanduser() if args.frames_dir else (path.parent / "frames")
     if not frames_root.exists():
         frames_root = None
-    rendered = render_to_obsidian(
+    rendered = render_notes(
         analysis=data,
-        vault_dir=settings.vault,
+        output_dir=settings.output_dir,
+        output_format=settings.output_format,
         frames_root=frames_root,
     )
     print(json.dumps(rendered, ensure_ascii=False, indent=2))
@@ -169,13 +194,33 @@ def _cmd_render_obsidian(args: argparse.Namespace) -> int:
 
 def _cmd_config(args: argparse.Namespace) -> int:
     cfg_path = Path(args.config_path).expanduser() if args.config_path else DEFAULT_CONFIG_PATH
-    if any(v is not None for v in (args.vault, args.work_dir, args.browser, args.cookies)):
+    topics_list = None
+    if args.topics is not None:
+        topics_list = [t.strip() for t in args.topics.split(",") if t.strip()]
+
+    if any(
+        v is not None
+        for v in (
+            args.output_dir,
+            args.vault,
+            args.output_format,
+            args.work_dir,
+            args.browser,
+            args.cookies,
+            args.sub_langs,
+            topics_list,
+        )
+    ):
+        target_dir = args.output_dir or args.vault
         save_config(
             config_path=cfg_path,
-            vault=Path(args.vault) if args.vault else None,
+            output_dir=Path(target_dir) if target_dir else None,
+            output_format=args.output_format,
             work_dir=Path(args.work_dir) if args.work_dir else None,
             cookies_from_browser=args.browser,
             cookies_file=Path(args.cookies) if args.cookies else None,
+            sub_langs=args.sub_langs,
+            topics=topics_list,
         )
     resolved = resolve_settings(config_path=cfg_path)
     print(json.dumps(resolved.to_dict(), ensure_ascii=False, indent=2))
@@ -183,7 +228,12 @@ def _cmd_config(args: argparse.Namespace) -> int:
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
-    settings = resolve_settings(cli_vault=args.vault, cli_work_dir=args.work_dir)
+    settings = resolve_settings(
+        cli_output_dir=args.output_dir,
+        cli_vault=args.vault,
+        cli_format=args.output_format,
+        cli_work_dir=args.work_dir,
+    )
     report = run_doctor(settings)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["ok"] else 1
@@ -192,16 +242,17 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="interview-extractor",
-        description="Deterministic toolkit for extracting Java interview notes into Obsidian",
+        description="Deterministic toolkit for extracting technical interview notes into Markdown or Obsidian",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_dl = sub.add_parser("download", help="Download YouTube MP4 (<=1080p) and shifted Russian SRT")
+    p_dl = sub.add_parser("download", help="Download YouTube MP4 (<=1080p) and shifted SRT subtitles")
     p_dl.add_argument("url")
     p_dl.add_argument("--from", dest="start_from", default=None, help="Start timestamp (e.g. 1337 or 22:17)")
     p_dl.add_argument("--work-dir", default=None)
     p_dl.add_argument("--cookies-from-browser", default=None)
     p_dl.add_argument("--cookies", default=None)
+    p_dl.add_argument("--sub-langs", default=None, help="Comma-separated subtitle priority (e.g. ru-orig,ru,en-orig,en)")
     p_dl.set_defaults(func=_cmd_download)
 
     p_imp = sub.add_parser("import-local", help="Import an already downloaded MP4 + SRT into work_dir")
@@ -222,8 +273,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_prep.add_argument("--overlap-sec", type=int, default=60)
     p_prep.set_defaults(func=_cmd_prepare_transcript)
 
-    p_list = sub.add_parser("list-questions", help="List existing canonical question cards in Obsidian vault")
-    p_list.add_argument("--vault", default=None)
+    p_list = sub.add_parser("list-questions", help="List existing canonical question cards and topics")
+    p_list.add_argument("--output-dir", default=None)
+    p_list.add_argument("--vault", default=None, help="Alias for --output-dir")
     p_list.set_defaults(func=_cmd_list_questions)
 
     p_fr = sub.add_parser("extract-frames", help="Extract unique scene-change frames from MP4 for a question")
@@ -240,23 +292,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.add_argument("analysis_json")
     p_val.set_defaults(func=_cmd_validate)
 
-    p_ren = sub.add_parser("render-obsidian", help="Render/merge analysis.json into Obsidian vault")
+    p_ren = sub.add_parser("render", help="Render/merge analysis.json into plain Markdown or Obsidian notes")
     p_ren.add_argument("analysis_json")
-    p_ren.add_argument("--vault", default=None)
+    p_ren.add_argument("--output-dir", default=None)
+    p_ren.add_argument("--vault", default=None, help="Alias for --output-dir")
+    p_ren.add_argument("--format", dest="output_format", choices=ALLOWED_OUTPUT_FORMATS, default=None)
     p_ren.add_argument("--frames-dir", default=None)
-    p_ren.set_defaults(func=_cmd_render_obsidian)
+    p_ren.set_defaults(func=lambda a: _cmd_render(a, force_format=None))
 
-    p_cfg = sub.add_parser("config", help="View or save default vault, work_dir, and cookie settings")
-    p_cfg.add_argument("--vault", default=None)
+    p_obs = sub.add_parser("render-obsidian", help="Alias for `render --format obsidian`")
+    p_obs.add_argument("analysis_json")
+    p_obs.add_argument("--output-dir", default=None)
+    p_obs.add_argument("--vault", default=None)
+    p_obs.add_argument("--format", dest="output_format", choices=ALLOWED_OUTPUT_FORMATS, default=None)
+    p_obs.add_argument("--frames-dir", default=None)
+    p_obs.set_defaults(func=lambda a: _cmd_render(a, force_format="obsidian"))
+
+    p_cfg = sub.add_parser("config", help="View or save default output_dir, format, work_dir, and cookie settings")
+    p_cfg.add_argument("--output-dir", default=None)
+    p_cfg.add_argument("--vault", default=None, help="Alias for --output-dir")
+    p_cfg.add_argument("--format", dest="output_format", choices=ALLOWED_OUTPUT_FORMATS, default=None)
     p_cfg.add_argument("--work-dir", default=None)
     p_cfg.add_argument("--browser", default=None)
     p_cfg.add_argument("--cookies", default=None)
+    p_cfg.add_argument("--sub-langs", default=None)
+    p_cfg.add_argument("--topics", default=None, help="Comma-separated preferred topic folders (empty clears)")
     p_cfg.add_argument("--config-path", default=None)
     p_cfg.add_argument("--show", action="store_true", help="Print resolved settings")
     p_cfg.set_defaults(func=_cmd_config)
 
     p_doc = sub.add_parser("doctor", help="Check required external tools (yt-dlp, ffmpeg, ffprobe, node/deno)")
+    p_doc.add_argument("--output-dir", default=None)
     p_doc.add_argument("--vault", default=None)
+    p_doc.add_argument("--format", dest="output_format", choices=ALLOWED_OUTPUT_FORMATS, default=None)
     p_doc.add_argument("--work-dir", default=None)
     p_doc.set_defaults(func=_cmd_doctor)
 

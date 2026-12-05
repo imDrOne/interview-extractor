@@ -1,7 +1,7 @@
 {
   "name": "interview-extractor",
-  "version": "0.1.0",
-  "description": "Two-pass Java interview extractor (yt-dlp + ffmpeg + vision) into an Obsidian knowledge base with canonical question merging.",
+  "version": "0.2.0",
+  "description": "Two-pass technical interview extractor (yt-dlp + ffmpeg + vision) into plain Markdown or Obsidian with canonical question merging.",
   "author": {
     "name": "imDrOne",
     "url": "https://github.com/imDrOne"
@@ -10,8 +10,9 @@
   "repository": "https://github.com/imDrOne/interview-extractor",
   "license": "MIT",
   "keywords": [
-    "java",
     "interview",
+    "technical-interview",
+    "markdown",
     "obsidian",
     "yt-dlp",
     "ffmpeg",
@@ -21,8 +22,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Interview Extractor",
-    "shortDescription": "Extract Java interview Q&A and screen code into Obsidian",
-    "longDescription": "Downloads YouTube interview recordings with shifted Russian subtitles, runs a two-pass transcript + vision code-extraction pipeline, and merges insights per question into an Obsidian vault.",
+    "shortDescription": "Extract interview Q&A and screen code into Markdown",
+    "longDescription": "Downloads YouTube interview recordings with shifted subtitles, runs a two-pass transcript + vision code-extraction pipeline, and merges insights per question into plain Markdown or Obsidian.",
     "developerName": "imDrOne",
     "category": "Productivity",
     "capabilities": [
@@ -32,9 +33,9 @@
     ],
     "websiteURL": "https://github.com/imDrOne/interview-extractor",
     "defaultPrompt": [
-      "Extract Java interview questions and screen code from this YouTube URL into Obsidian",
+      "Extract interview questions and screen code from this YouTube URL",
       "Check external dependencies with interview-extractor doctor",
-      "Set my Obsidian vault path for interview-extractor"
+      "Configure output_dir and output_format (plain or obsidian)"
     ],
     "brandColor": "#0F766E",
     "logo": "./assets/logo.svg",

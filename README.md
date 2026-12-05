@@ -1,53 +1,41 @@
 # interview-extractor
 
-Двухфазный экстрактор технических Java-собеседований из YouTube в базу знаний **Obsidian** — готовый плагин для **Antigravity** и **Codex CLI** + автономный Python CLI без внешних pip-зависимостей.
+Двухфазный экстрактор технических собеседований (любой стек: Java, Go, Python, Frontend, DevOps, SQL, System Design и др.) из YouTube или локальных записей в структурированную базу знаний Markdown — готовый плагин для **Antigravity** и **Codex CLI** + автономный Python CLI без внешних pip-зависимостей.
 
-Пайплайн скачивает запись и русские субтитры (с точным сдвигом таймкодов, если видео начинается не с `00:00`), сжимает транскрипт и просит AI-агента:
-1. **Pass 1 (субтитры):** выделить вопросы, отсеять оффтоп и рекламу, собрать ход рассуждений кандидата, инсайты интервьюера, практические идеи для песочницы и краткую шпаргалку; сопоставить повторяющиеся вопросы с уже существующими карточками в vault.
-2. **Pass 2 (кадры экрана):** для вопросов с кодом/SQL/схемами точечно извлечь кадры из MP4 через `ffmpeg`, прочитать код с экрана и встроить его вместе со скриншотами в заметки.
+По умолчанию генерирует **чистый переносимый Markdown (`plain`)**, который одинаково хорошо открывается на GitHub, в VS Code, JetBrains или любом редакторе, а при необходимости переключается в режим **Obsidian (`obsidian`)** с `[[wikilinks]]`, callouts и тегами.
 
 ```mermaid
 flowchart LR
     URL["YouTube URL (?t=...)"] --> DL["download\n(yt-dlp + ffmpeg -> MP4 + сдвиг SRT)"]
     DL --> PREP["prepare-transcript\n(дедуп + чанки с таймкодами)"]
-    PREP --> P1["Agent Pass 1\nВопросы + инсайты + need_video"]
-    VAULT["list-questions\n(каталог карточек в vault)"] --> P1
+    PREP --> P1["Agent Pass 1\nВопросы + стек + инсайты + need_video"]
+    CAT["list-questions\n(каталог тем и карточек)"] --> P1
     P1 --> CHECK{"need_video?"}
     CHECK -- "Да" --> FR["extract-frames\n(MP4 fast-seek + scene-change)"]
-    FR --> P2["Agent Pass 2 (vision)\nКод/SQL с экрана + 1–2 кадра"]
-    P2 --> REND["validate + render-obsidian"]
+    FR --> P2["Agent Pass 2 (vision)\nКод/SQL/схемы с экрана + 1–2 кадра"]
+    P2 --> REND["validate + render\n(--format plain | obsidian)"]
     CHECK -- "Нет" --> REND
-    REND --> OBS["Obsidian Vault\nInterviews/ + Questions/ + Topics/ + Attachments/"]
+    REND --> OUT["База заметок\nInterviews/ + Questions/ + Topics/ + Attachments/"]
 ```
 
-### Структура генерируемого Obsidian Vault
+### Форматы вывода: `plain` (по умолчанию) vs `obsidian`
 
-```text
-<your-vault>/
-├── Interviews/
-│   └── 2026-12-05 - Java-собес на Middle Java-разработчика в Wildberries [Z8Ox3QArEYM].md
-├── Questions/
-│   ├── Concurrency/
-│   │   └── deadlock-lock-ordering-transfers.md   # Каноническая карточка: копит кейсы из разных видео!
-│   ├── PostgreSQL/
-│   │   └── postgresql-non-sargable-date-index.md
-│   └── Spring/
-│       └── spring-transactional-self-invocation.md
-├── Topics/
-│   ├── Index.md                                  # Главный MOC-индекс
-│   └── Concurrency.md                            # Сортировка вопросов по частоте (occurrences)
-└── Attachments/
-    └── Z8Ox3QArEYM/
-        └── h_q1_08m42s.jpg
-```
+- **`plain`** *(по умолчанию)* — стандартный GitHub Flavored Markdown:
+  - обычные относительные ссылки `[Title](../Questions/Topic/slug.md)` и `[Title](../../Interviews/file.md)`;
+  - стандартные изображения `![frame.jpg](../../Attachments/<video_id>/frame.jpg)`;
+  - обычные заголовки `##`, `####` и списки (без специфичных для Obsidian callouts `> [!info]` и тегов `topic/...`).
+- **`obsidian`** — адаптированный вывод для Obsidian vault:
+  - `[[wikilinks]]` и `![[Attachments/...]]`;
+  - callout-блоки `> [!info]`, `> [!tip]`, `> [!example]`, `> [!success]`;
+  - теги `topic/...` и `moc` в YAML Properties.
 
-Повторяющиеся вопросы из новых собеседований дописываются в существующую карточку (`Questions/<Topic>/<canonical_id>.md`) с инкрементом `occurrences`, не затрагивая ваши ручные заметки вне маркеров `<!-- AUTO-CASES:START/END -->`.
+Повторяющиеся вопросы из разных собеседований автоматически дописываются в одну каноническую карточку (`Questions/<Topic>/<canonical_id>.md`) с увеличением счётчика `occurrences`, сохраняя ваши ручные заметки вне маркеров `<!-- AUTO-CASES:START/END -->`.
 
 ---
 
 ## Внешние зависимости (устанавливаются пользователем)
 
-Сам Python-пакет `interview-extractor` использует **только стандартную библиотеку Python** (`pip`-зависимостей нет), но для скачивания видео, нарезки кадров и обхода JS-проверок YouTube на вашей машине должны быть установлены следующие инструменты:
+Сам Python-пакет `interview-extractor` использует **только стандартную библиотеку Python** (`pip`-зависимостей нет), но для скачивания видео, нарезки кадров и обхода JS-проверок YouTube на вашей машине должны быть установлены:
 
 | Зависимость | Зачем нужна | Рекомендуемая установка |
 |---|---|---|
@@ -59,7 +47,7 @@ flowchart LR
 
 ### Установка официального бинарника `yt-dlp` (рекомендация авторов)
 
-Авторы `yt-dlp` рекомендуют ставить именно официальный релизный бинарник (а не сборки сторонних менеджеров пакетов), чтобы обновления через `yt-dlp -U` приходили сразу после изменений на YouTube.
+Авторы `yt-dlp` рекомендуют ставить официальный релизный бинарник (а не сборки сторонних менеджеров пакетов), чтобы обновления через `yt-dlp -U` приходили сразу после изменений на YouTube.
 
 **macOS:**
 1. Скачайте `yt-dlp_macos` со страницы [релизов yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/latest).
@@ -91,13 +79,13 @@ chmod a+rx ~/.local/bin/yt-dlp
 ```zsh
 interview-extractor doctor
 ```
-Команда проверит `python3`, `yt-dlp`, `ffmpeg`, `ffprobe`, JS-рантайм (`node`/`deno`) и путь к вашему Obsidian vault.
+Команда проверит `python3`, `yt-dlp`, `ffmpeg`, `ffprobe`, JS-рантайм (`node`/`deno`), `output_dir` и `output_format`.
 
 ---
 
-## Установка
+## Установка и фиксация модели
 
-Репозиторий упакован как нативный мульти-провайдерный плагин: встроенный враппер `bin/interview-extractor` работает прямо из установленного плагина без обязательной установки Python-пакета в систему.
+Репозиторий упакован как нативный мульти-провайдерный плагин: встроенный враппер `bin/interview-extractor` работает прямо из установленного плагина без обязательной отдельной установки Python-пакета.
 
 ### Вариант 1. Antigravity
 
@@ -106,6 +94,13 @@ agy plugin install https://github.com/imDrOne/interview-extractor
 agy plugin list
 ```
 
+Плагин поставляет не только скилл (`skills/interview-extractor/SKILL.md`), но и **нативного агента** (`agents/interview-extractor.md`) с зафиксированным тиром модели (`model: flash` → Gemini 4 Hydrogen High):
+```bash
+# Запуск напрямую в CLI или выбор через /agents в интерактивной сессии
+agy --agent interview-extractor "Разбери собеседование: https://www.youtube.com/watch?v=..."
+```
+Либо просто вызовите скилл `/interview-extractor <URL>` в обычном чате.
+
 ### Вариант 2. Codex CLI
 
 ```bash
@@ -113,21 +108,20 @@ codex plugin marketplace add imDrOne/interview-extractor
 codex plugin add interview-extractor@interview-extractor
 ```
 
-Опционально можно скопировать рекомендуемый профиль модели (`gpt-6.2-sol`, `reasoning = medium`) для запуска `codex -p interview`:
+Для Codex модель задаётся через именованный профиль (`config/interview.config.toml`: `gpt-6.2-sol`, `reasoning = medium`):
 ```bash
 mkdir -p ~/.codex
 curl -fsSL https://raw.githubusercontent.com/imDrOne/interview-extractor/main/config/interview.config.toml -o ~/.codex/interview.config.toml
+codex -p interview
 ```
 
 ### Вариант 3. Глобальный CLI в `PATH` (опционально)
-
-Если хотите вызывать `interview-extractor` напрямую из любого терминала (не только через агента):
 
 - Через `pipx`:
   ```bash
   pipx install git+https://github.com/imDrOne/interview-extractor
   ```
-- Либо из клона репозитория (`install-cli` ставит только CLI + профиль Codex без дублирования ручного скилла поверх плагина, а `install` ставит всё):
+- Либо из клона репозитория (`install-cli` ставит только CLI + профиль Codex без дублирования ручного скилла поверх плагина):
   ```bash
   git clone https://github.com/imDrOne/interview-extractor.git
   cd interview-extractor
@@ -137,57 +131,52 @@ curl -fsSL https://raw.githubusercontent.com/imDrOne/interview-extractor/main/co
 
 ---
 
-## Первичная настройка Vault
+## Настройка (формат, папка заметок, языки и темы)
 
-Укажите путь к вашему Obsidian vault (сохраняется в `~/.config/interview-extractor/config.json`):
+Настройки хранятся в `~/.config/interview-extractor/config.json`:
 
 ```bash
-interview-extractor config --vault /path/to/your-obsidian-vault
+# По умолчанию: output_dir=~/interview-notes, output_format=plain, sub_langs=ru-orig,ru,en-orig,en
+interview-extractor config --output-dir ~/my-interview-notes --format plain
+
+# Для тех, кто просматривает заметки в Obsidian:
+interview-extractor config --output-dir /path/to/obsidian-vault --format obsidian
+
+# Приоритет субтитров (например, сначала английские):
+interview-extractor config --sub-langs en-orig,en,ru-orig,ru
+
+# Опционально: зафиксировать список папок тем (иначе LLM определяет темы свободно по видео):
+interview-extractor config --topics "Go Core,Concurrency,PostgreSQL,Kafka,System Design"
+
+# Посмотреть итоговую конфигурацию:
+interview-extractor config --show
 ```
 
-Также доступны:
-- `--work-dir` — где хранить скачанные `.mp4` и рабочие артефакты (по умолчанию `~/Documents/interviews`, вне Obsidian vault);
-- `--browser` — браузер для `--cookies-from-browser` (по умолчанию `chrome`);
-- `--cookies` — путь к `cookies.txt` (альтернатива браузеру);
-- `--show` — показать итоговую конфигурацию.
-
-Приоритет настроек: `CLI-флаг` → переменные окружения (`INTERVIEW_EXTRACTOR_VAULT`, `INTERVIEW_EXTRACTOR_WORK_DIR`, `INTERVIEW_EXTRACTOR_BROWSER`, `INTERVIEW_EXTRACTOR_COOKIES`) → `~/.config/interview-extractor/config.json` → значения по умолчанию.
+Приоритет разрешения настроек:
+`CLI-флаг` → переменные окружения (`INTERVIEW_EXTRACTOR_OUTPUT_DIR` / `INTERVIEW_EXTRACTOR_VAULT`, `INTERVIEW_EXTRACTOR_FORMAT`, `INTERVIEW_EXTRACTOR_WORK_DIR`, `INTERVIEW_EXTRACTOR_BROWSER`, `INTERVIEW_EXTRACTOR_COOKIES`, `INTERVIEW_EXTRACTOR_SUB_LANGS`) → `~/.config/interview-extractor/config.json` → значения по умолчанию.
 
 ---
 
-## Использование
-
-### В агенте
-
-- **Antigravity** (рекомендуется модель **Gemini 4 Hydrogen High**):
-  ```text
-  /interview-extractor https://www.youtube.com/watch?v=<VIDEO_ID>&t=1337
-  ```
-- **Codex CLI** (`codex -p interview`):
-  ```text
-  $interview-extractor https://www.youtube.com/watch?v=<VIDEO_ID>&t=1337
-  ```
-
-### CLI-подкоманды
+## Справочник CLI-подкоманд
 
 | Команда | Назначение |
 |---|---|
-| `interview-extractor doctor` | Проверка `python3`, `yt-dlp`, `ffmpeg`, `ffprobe`, `node`/`deno` и путей |
-| `interview-extractor config [--vault ...] [--show]` | Просмотр и сохранение настроек по умолчанию |
-| `interview-extractor download <url> [--from SEC]` | Скачивание MP4 (до 1080p) и русских субтитров со сдвигом таймкодов |
+| `interview-extractor doctor` | Проверка `python3`, `yt-dlp`, `ffmpeg`, `ffprobe`, `node`/`deno` и настроек |
+| `interview-extractor config [...]` | Просмотр и сохранение `output_dir`, `format`, `work_dir`, `sub_langs`, `topics` |
+| `interview-extractor download <url> [--from SEC]` | Скачивание MP4 (до 1080p) и сдвинутых SRT-субтитров |
 | `interview-extractor import-local --video ... --srt ... --url ... --title ...` | Импорт уже скачанного видео и субтитров |
 | `interview-extractor prepare-transcript <work_dir>` | Очистка автосубтитров в `transcript.txt` и нарезка чанков |
-| `interview-extractor list-questions` | Вывод каталога существующих карточек вопросов в vault |
+| `interview-extractor list-questions` | Вывод каталога существующих тем и карточек вопросов |
 | `interview-extractor extract-frames <work_dir> --question-id Q1 --start S --end E` | Извлечение уникальных кадров экрана из MP4 по смене сцен |
 | `interview-extractor validate <analysis.json>` | Проверка JSON-разбора на соответствие схеме |
-| `interview-extractor render-obsidian <analysis.json>` | Генерация заметки интервью, мерж карточек и обновление индексов в Obsidian |
+| `interview-extractor render <analysis.json> [--format plain\|obsidian]` | Генерация заметок, мерж карточек и обновление индексов (`render-obsidian` — алиас для `--format obsidian`) |
 
 ---
 
 ## Разработка и тесты
 
 ```bash
-make test      # 24 unit- и интеграционных теста (unittest)
+make test      # 28 unit- и интеграционных тестов (unittest)
 make validate  # Строгая проверка плагина Antigravity (agy plugin validate --strict .)
 ```
 

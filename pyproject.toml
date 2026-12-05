@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "interview-extractor"
-version = "0.1.0"
-description = "Two-pass Java interview extractor (yt-dlp + ffmpeg + vision) into an Obsidian vault"
+version = "0.2.0"
+description = "Two-pass technical interview extractor (yt-dlp + ffmpeg + vision) into Markdown or Obsidian"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"

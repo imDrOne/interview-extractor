@@ -95,16 +95,17 @@ def run_doctor(settings: Settings) -> Dict[str, Any]:
 
     checks.append(
         {
-            "name": "obsidian_vault",
-            "ok": settings.vault.exists(),
-            "path": str(settings.vault),
+            "name": "output_dir",
+            "ok": settings.output_dir.exists(),
+            "path": str(settings.output_dir),
+            "format": settings.output_format,
             "configured": settings.config_path.exists(),
         }
     )
-    if not settings.vault.exists():
+    if not settings.output_dir.exists():
         hints.append(
-            f"Obsidian vault directory does not exist yet ({settings.vault}). "
-            "Set yours via: interview-extractor config --vault /path/to/vault"
+            f"Notes output directory does not exist yet ({settings.output_dir}). "
+            "Set yours via: interview-extractor config --output-dir /path/to/notes --format plain"
         )
 
     checks.append(

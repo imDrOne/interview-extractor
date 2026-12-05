@@ -2,13 +2,13 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "interview-extractor",
   "displayName": "Interview Extractor",
-  "version": "0.1.0",
-  "description": "Two-pass Java interview extractor (yt-dlp + ffmpeg + vision) that builds canonical question cards and insights in your Obsidian vault.",
+  "version": "0.2.0",
+  "description": "Two-pass technical interview extractor (yt-dlp + ffmpeg + vision) that builds canonical question cards and insights in plain Markdown or Obsidian.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "/interview-extractor https://www.youtube.com/watch?v=<VIDEO_ID>",
     "Check interview-extractor environment dependencies with doctor",
-    "Configure my Obsidian vault path for interview-extractor"
+    "Configure output directory and format (plain/obsidian) for interview-extractor"
   ],
   "author": {
     "name": "imDrOne",
@@ -18,8 +18,9 @@
   "repository": "https://github.com/imDrOne/interview-extractor",
   "license": "MIT",
   "keywords": [
-    "java",
     "interview",
+    "technical-interview",
+    "markdown",
     "obsidian",
     "yt-dlp",
     "ffmpeg",

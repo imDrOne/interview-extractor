@@ -7,13 +7,14 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from interview_extractor.config import DEFAULT_SUB_LANGS, DEFAULT_WORK_DIR
 from interview_extractor.subtitles import (
     extract_video_id,
     parse_youtube_timestamp,
     shift_srt,
 )
 
-DEFAULT_WORK_ROOT = Path.home() / "Documents" / "interviews"
+DEFAULT_WORK_ROOT = DEFAULT_WORK_DIR
 
 MP4_1080P_FORMAT = (
     "bv*[height<=1080][vcodec^=avc1][ext=mp4]+ba[acodec^=mp4a][ext=m4a]/"
@@ -73,7 +74,7 @@ def build_ytdlp_subs_cmd(
     out_dir: Path,
     cookies_from_browser: Optional[str] = "chrome",
     cookies_file: Optional[Path] = None,
-    sub_langs: str = "ru-orig,ru",
+    sub_langs: str = DEFAULT_SUB_LANGS,
 ) -> List[str]:
     return [
         "yt-dlp",
@@ -138,9 +139,12 @@ def fetch_video_metadata(
     return {}
 
 
-def _select_best_srt(out_dir: Path) -> Optional[Path]:
-    for name in ("raw_subs.ru-orig.srt", "raw_subs.ru.srt"):
-        candidate = out_dir / name
+def _select_best_srt(
+    out_dir: Path,
+    sub_langs: str = DEFAULT_SUB_LANGS,
+) -> Optional[Path]:
+    for lang in [item.strip() for item in sub_langs.split(",") if item.strip()]:
+        candidate = out_dir / f"raw_subs.{lang}.srt"
         if candidate.exists():
             return candidate
     srts = sorted(out_dir.glob("raw_subs*.srt"))
@@ -153,6 +157,7 @@ def download_video(
     start_offset_sec: Optional[int] = None,
     cookies_from_browser: Optional[str] = "chrome",
     cookies_file: Optional[Path] = None,
+    sub_langs: str = DEFAULT_SUB_LANGS,
 ) -> Dict[str, Any]:
     video_id = extract_video_id(url)
     offset = parse_youtube_timestamp(url) if start_offset_sec is None else start_offset_sec
@@ -180,12 +185,15 @@ def download_video(
         out_dir=out_dir,
         cookies_from_browser=cookies_from_browser,
         cookies_file=cookies_file,
+        sub_langs=sub_langs,
     )
     subprocess.run(subs_cmd, check=True)
 
-    best_srt = _select_best_srt(out_dir)
+    best_srt = _select_best_srt(out_dir, sub_langs=sub_langs)
     if best_srt is None:
-        raise FileNotFoundError(f"No Russian subtitles were downloaded into {out_dir}")
+        raise FileNotFoundError(
+            f"No subtitles matching '{sub_langs}' were downloaded into {out_dir}"
+        )
 
     raw_text = best_srt.read_text(encoding="utf-8")
     final_srt_text = shift_srt(raw_text, offset * 1000) if offset > 0 else raw_text

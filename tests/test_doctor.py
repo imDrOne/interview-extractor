@@ -14,15 +14,18 @@ class TestDoctor(unittest.TestCase):
     def test_doctor_ok_when_all_dependencies_present(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            vault = tmp_path / "vault"
-            vault.mkdir()
+            out_dir = tmp_path / "notes"
+            out_dir.mkdir()
             work_dir = tmp_path / "work"
             work_dir.mkdir()
             settings = Settings(
-                vault=vault,
+                output_dir=out_dir,
+                output_format="plain",
                 work_dir=work_dir,
                 cookies_from_browser="chrome",
                 cookies_file=None,
+                sub_langs="ru-orig,ru,en-orig,en",
+                topics=None,
                 config_path=tmp_path / "config.json",
             )
 
@@ -51,15 +54,19 @@ class TestDoctor(unittest.TestCase):
             names = {c["name"]: c for c in report["checks"]}
             self.assertTrue(names["yt-dlp"]["ok"])
             self.assertTrue(names["js_runtime"]["ok"])
+            self.assertEqual(names["output_dir"]["format"], "plain")
 
     def test_doctor_fails_with_hints_when_ytdlp_and_js_missing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             settings = Settings(
-                vault=tmp_path / "missing-vault",
+                output_dir=tmp_path / "missing-notes",
+                output_format="plain",
                 work_dir=tmp_path / "missing-work",
                 cookies_from_browser="chrome",
                 cookies_file=None,
+                sub_langs="ru-orig,ru,en-orig,en",
+                topics=None,
                 config_path=tmp_path / "config.json",
             )
 

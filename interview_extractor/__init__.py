@@ -1,3 +1,3 @@
-"""Deterministic CLI toolkit for extracting Java interview notes into Obsidian."""
+"""Deterministic CLI toolkit for extracting technical interview notes into Markdown or Obsidian."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
