@@ -1,0 +1,43 @@
+{
+  "name": "interview-extractor",
+  "version": "0.1.0",
+  "description": "Two-pass Java interview extractor (yt-dlp + ffmpeg + vision) into an Obsidian knowledge base with canonical question merging.",
+  "author": {
+    "name": "imDrOne",
+    "url": "https://github.com/imDrOne"
+  },
+  "homepage": "https://github.com/imDrOne/interview-extractor",
+  "repository": "https://github.com/imDrOne/interview-extractor",
+  "license": "MIT",
+  "keywords": [
+    "java",
+    "interview",
+    "obsidian",
+    "yt-dlp",
+    "ffmpeg",
+    "youtube",
+    "knowledge-base"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Interview Extractor",
+    "shortDescription": "Extract Java interview Q&A and screen code into Obsidian",
+    "longDescription": "Downloads YouTube interview recordings with shifted Russian subtitles, runs a two-pass transcript + vision code-extraction pipeline, and merges insights per question into an Obsidian vault.",
+    "developerName": "imDrOne",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/imDrOne/interview-extractor",
+    "defaultPrompt": [
+      "Extract Java interview questions and screen code from this YouTube URL into Obsidian",
+      "Check external dependencies with interview-extractor doctor",
+      "Set my Obsidian vault path for interview-extractor"
+    ],
+    "brandColor": "#0F766E",
+    "logo": "./assets/logo.svg",
+    "composerIcon": "./assets/logo.svg"
+  }
+}
